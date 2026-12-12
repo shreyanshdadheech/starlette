@@ -1264,3 +1264,19 @@ def test_host_routing_is_case_insensitive(test_client_factory: TestClientFactory
     response = test_client_factory(router).get("/", headers={"host": "Sub.example.ORG"})
     assert response.status_code == 200
     assert response.text == "sub"
+
+
+def test_route_405_allow_header_is_sorted():
+    """The 405 Allow header is sorted, so it is deterministic across processes. See #3793."""
+    from starlette.applications import Starlette
+    from starlette.responses import PlainTextResponse
+    from starlette.routing import Route
+
+    async def endpoint(request):  # pragma: no cover - simple handler
+        return PlainTextResponse("ok")
+
+    app = Starlette(routes=[Route("/", endpoint, methods=["POST", "GET", "DELETE"])])
+    client = TestClient(app)
+    response = client.request("PATCH", "/")
+    assert response.status_code == 405
+    assert response.headers["Allow"] == "DELETE, GET, HEAD, POST"
